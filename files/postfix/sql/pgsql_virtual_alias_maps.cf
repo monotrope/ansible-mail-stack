@@ -1,0 +1,6 @@
+user = postfix
+hosts = unix:/run/postgresql unix:/run/postgresql
+dbname = postfix
+query = SELECT goto FROM alias WHERE address='%s' AND active = true
+#query = SELECT goto FROM alias WHERE '%s' LIKE address AND active = true
+#expansion_limit = 100

@@ -1,0 +1,161 @@
+- name: Mail stack
+  hosts: mail
+  tasks:
+    - name: Install Valkey
+      ansible.builtin.dnf:
+        name: valkey
+        state: present
+      tags: valkey
+
+    - name: Run Valkey now and at every boot
+      ansible.builtin.service:
+        name: valkey
+        state: started
+        enabled: true
+      tags: valkey
+
+    - name: Install rspamd conf files
+      ansible.builtin.copy:
+        src: "rspamd/{{ item }}.conf"
+        dest: /etc/rspamd/local.d/{{ item }}.conf
+        owner: root
+        group: root
+        mode: "0644"
+      loop:
+        - replies
+        - classifier-bayes
+        - ratelimit
+      notify: Restart rspamd
+      tags: rspamd
+
+    - name: Install dovecot template files
+      ansible.builtin.template:
+        src: templates/dovecot/conf.d/10-ssl.conf.j2
+        dest: /etc/dovecot/conf.d/10-ssl.conf
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Restart dovecot
+      tags: dovecot
+      
+    - name: Install dovecot conf files
+      ansible.builtin.copy:
+        src: "dovecot/{{ item }}"
+        dest: "/etc/dovecot/{{ item }}"
+        owner: root
+        group: root
+        mode: "0644"
+      loop:
+        - dovecot.conf
+        - dovecot-sql.conf.ext
+        - conf.d/10-mail.conf
+        - conf.d/10-master.conf
+        - conf.d/10-auth.conf
+        - conf.d/15-mailboxes.conf
+        - conf.d/95-learn.conf
+      notify: Restart dovecot
+      tags: dovecot
+      
+    - name: Create dovecot-sieve directory
+      ansible.builtin.file:
+        path: /usr/local/libexec/dovecot-sieve
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+      tags: dovecot-sieve
+      
+    - name: Install dovecot-sieve sieve files
+      ansible.builtin.copy:
+        src: "dovecot-sieve/{{ item }}.sieve"
+        dest: "/usr/local/libexec/dovecot-sieve/{{ item }}.sieve"
+        owner: root
+        group: root
+        mode: "0644"
+      loop:
+        - file-spam
+        - report-ham
+        - report-spam
+      notify: Compile sieves
+      tags: dovecot-sieve
+
+    - name: Install dovecot-sieve shell files
+      ansible.builtin.copy:
+        src: "dovecot-sieve/{{ item }}.sh"
+        dest: "/usr/local/libexec/dovecot-sieve/{{ item }}.sh"
+        owner: root
+        group: root
+        mode: "0755"
+      loop:
+        - learn-ham
+        - learn-spam
+      tags: dovecot-sieve
+      
+    - name: Install postfix template files
+      ansible.builtin.template:
+        src: templates/postfix/main.cf.j2
+        dest: /etc/postfix/main.cf
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Restart postfix
+      tags: postfix
+      
+    - name: Install postfix conf files
+      ansible.builtin.copy:
+        src: "postfix/{{ item }}"
+        dest: "/etc/postfix/{{ item }}"
+        owner: root
+        group: root
+        mode: "0644"
+      loop:
+        - master.cf
+      notify: Restart postfix
+      tags: postfix
+      
+    - name: Create postfix sql directory
+      ansible.builtin.file:
+        path: /etc/postfix/sql
+        state: directory
+        owner: root
+        group: postfix
+        mode: "0750"
+      tags: postfix
+      
+    - name: Install postfix sql files
+      ansible.builtin.copy:
+        src: "postfix/sql/{{ item }}"
+        dest: "/etc/postfix/sql/{{ item }}"
+        owner: root
+        group: postfix
+        mode: "0640"
+      loop:
+        - pgsql_virtual_alias_domain_catchall_maps.cf
+        - pgsql_virtual_alias_domain_mailbox_maps.cf
+        - pgsql_virtual_alias_domain_maps.cf
+        - pgsql_virtual_alias_maps.cf
+        - pgsql_virtual_domains_maps.cf
+        - pgsql_virtual_mailbox_maps.cf
+      notify: Restart postfix
+      tags: postfix
+      
+  handlers:
+    - name: Restart rspamd
+      ansible.builtin.service:
+        name: rspamd
+        state: restarted
+
+    - name: Compile sieves
+      ansible.builtin.command:
+        cmd: sievec /usr/local/libexec/dovecot-sieve
+
+    - name: Restart dovecot
+      ansible.builtin.service:
+        name: dovecot
+        state: restarted
+
+    - name: Restart postfix
+      ansible.builtin.service:
+        name: postfix
+        state: restarted
+

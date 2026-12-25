@@ -1,0 +1,5 @@
+user = postfix
+hosts = unix:/run/postgresql unix:/run/postgresql
+dbname = postfix
+query = SELECT maildir FROM mailbox WHERE username='%s' AND active = true
+#expansion_limit = 100
