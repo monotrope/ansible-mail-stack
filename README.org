@@ -1,0 +1,119 @@
+* Ansible Playbook for my Mail Stack v0.1
+This playbook does not yet set up a fully working mail stack. It is in the process of being built against a fully operational mail server, and should be considered in alpha.
+
+** Prerequisites
+- Packages
+- Database
+- vmail user
+- Certs
+
+** Necessary Changes
+- inventory.ini :: server's name as understood by ~ssh~ goes under ~[mail]~
+- host_vars/[server].yml :: one file per server with 2 vars: ~mail_hostname~; ~mail_domain~
+- group_vars/mail.yml :: currently logs in as ~root~
+  
+** Current Distro: AlmaLinux 9
+This setup is currently live on my AlmaLinux 9 box; it appears to be a relatively straight port to Alma 10, but that remains untested.
+
+The one obvious snag I've found so far is dropping ~hash:~ lookups, which will need porting to ~lmdb~.
+
+** Running the Playbook
+*** Linting
+To lint the main playbook:
+#+begin_src
+  ansible-lint site.yml
+#+end_src
+
+*** Dry run
+To run a full check with ~diff~ of your setup against the server version:
+#+begin_src shell
+  ansible-playbook site.yml --check --diff
+#+end_src
+
+*** Live run
+/This will overwrite your live mail server settings!/
+
+Once you are happy with the dry run, you can implement all blocks like so:
+#+begin_src shell
+  ansible-playbook site.yml
+#+end_src
+
+*** Tags
+Tags are particularly handy while building the playbook, allowing you to only run specific subsets of your configuration:
+#+begin_src shell
+  ansible-playbook site.yml -t dovecot-sieve
+#+end_src
+
+They are implemented within the ~yaml~ as seen in the final line of this block:
+#+begin_src yaml
+  - name: Install dovecot-sieve sieve files
+    ansible.builtin.copy:
+      src: "dovecot-sieve/{{ item }}.sieve"
+      dest: "/usr/local/libexec/dovecot-sieve/{{ item }}.sieve"
+      owner: root
+      group: root
+      mode: "0644"
+    loop:
+      - file-spam
+      - report-ham
+      - report-spam
+    notify: Compile sieves
+    tags: dovecot-sieve
+#+end_src
+
+** File Structure
+#+begin_src shell
+  .
+  ├── ansible.cfg       # overall settings in INI
+  ├── files             # flat files
+  │   ├── dovecot
+  │   │   ├── conf.d
+  │   ├── dovecot-sieve
+  │   ├── postfix
+  │   │   └── sql      # postfix lookups via psql queries
+  │   └── rspamd
+  ├── group_vars
+  │   └── mail.yml      # login user
+  ├── host_vars
+  │   └── mono.yml      # variables for the jinja2 templates
+  ├── inventory.ini     # the servers to deploy to
+  ├── site.yml          # the playbook
+  └── templates         # jinja2 template files
+      ├── dovecot
+      │   └── conf.d
+      └── postfix
+#+end_src
+
+** Postfix
+
+
+** Dovecot
+
+
+*** dovecot-pigeonhole
+
+
+** PostgreSQL (To add)
+
+
+** rspamd
+*** Valkey (redis fork)
+
+
+*** Greylisting
+
+
+*** Web Dash
+
+
+*** DKIM (To add)
+
+
+*** DMARC (To add)
+
+
+
+
+** External work
+*** DNS
+
