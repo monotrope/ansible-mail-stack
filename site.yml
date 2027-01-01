@@ -1,18 +1,43 @@
 - name: Mail stack
   hosts: mail
   tasks:
-    - name: Install Valkey
+    - name: Switch Module to PostgreSQL 16
       ansible.builtin.dnf:
-        name: valkey
+        name: '@postgresql:16'
         state: present
-      tags: valkey
+      tags: packages
 
-    - name: Run Valkey now and at every boot
-      ansible.builtin.service:
-        name: valkey
-        state: started
-        enabled: true
-      tags: valkey
+    - name: Install EPEL
+      ansible.builtin.dnf:
+        name: epel-release
+        state: present
+      tags: packages
+
+    - name: Install rspamd repo
+      ansible.builtin.copy:
+        src: "yum/{{ item }}"
+        dest: "/etc/yum.repos.d/{{ item }}"
+        owner: root
+        group: root
+        mode: "0644"
+      loop:
+        - rspamd.repo
+      tags: packages
+
+    - name: Install Packages
+      ansible.builtin.dnf:
+        name:
+          - dovecot
+          - dovecot-pgsql
+          - dovecot-pigeonhole
+          - postfix
+          - postfix-pgsql
+          - postgresql
+          - postgresql-server
+          - rspamd
+          - valkey
+        state: present
+      tags: packages
 
     - name: Install rspamd conf files
       ansible.builtin.copy:
@@ -138,6 +163,19 @@
         - pgsql_virtual_mailbox_maps.cf
       notify: Restart postfix
       tags: postfix
+
+    - name: Run Services now and at every boot
+      ansible.builtin.service:
+        name: "{{ item }}"
+        state: started
+        enabled: true
+      loop:
+        - valkey
+        - postgresql
+        - rspamd
+        - dovecot
+        - postfix
+      tags: services
 
   handlers:
     - name: Restart rspamd
